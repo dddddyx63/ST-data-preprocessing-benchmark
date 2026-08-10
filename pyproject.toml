@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "st-preprocess"
+version = "0.2.0"
+description = "Configurable preprocessing and platform recommendations for spatial transcriptomics"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+keywords = [
+    "spatial transcriptomics",
+    "preprocessing",
+    "single-cell",
+    "anndata",
+    "benchmark",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "pandas>=2.0",
+    "scikit-learn>=1.3",
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+anndata = ["anndata>=0.10"]
+sctransform = ["anndata>=0.10", "scanpy>=1.10"]
+normalisr = ["normalisr"]
+all = [
+    "anndata>=0.10",
+    "scanpy>=1.10",
+    "normalisr",
+]
+dev = [
+    "anndata>=0.10",
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+    "build>=1.2",
+]
+
+[project.scripts]
+st-preprocess = "st_preprocess.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"st_preprocess" = ["py.typed", "data/*.csv"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]

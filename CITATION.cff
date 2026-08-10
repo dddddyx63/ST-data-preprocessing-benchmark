@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use st-preprocess, please cite the associated benchmark manuscript."
+title: "st-preprocess: spatial transcriptomics preprocessing toolkit"
+type: software
+version: 0.2.0
+date-released: 2026-08-08
+license: MIT
+authors:
+  - family-names: "Du"
+    given-names: "Yixuan"
+  - family-names: "Li"
+    given-names: "Sijie"
+  - family-names: "Wang"
+    given-names: "Zhikang"
+  - family-names: "Zhang"
+    given-names: "Daoliang"
+  - family-names: "Zou"
+    given-names: "Qi"
+  - family-names: "Shu"
+    given-names: "Han"
+  - family-names: "Yuan"
+    given-names: "Zhiyuan"
+abstract: >-
+  Configurable spatial-transcriptomics preprocessing with a canonical
+  371-workflow inventory and platform-specific benchmark recommendations.
