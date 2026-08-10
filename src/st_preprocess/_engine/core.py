@@ -449,14 +449,17 @@ def _transform_stream_inner(
                 idx += n_gsz
 
     # ------------------------------------------------------------------
-    # 4. scran  — scran_py.scran_normalize
+    # 4. scran — pure-Python approximation of the Bioconductor workflow.
+    # Never substitute another transform under the canonical scran label.
     # ------------------------------------------------------------------
     if _need(n_gsz):
         try:
             base = _scranpy.scran_normalize(counts)
         except Exception as e:
-            tqdm.write(f"  [WARN] scran failed: {e} — using log1p fallback")
-            base = np.log1p(counts / _sf_normed)
+            raise RuntimeError(
+                "scran preprocessing failed; no fallback was applied because "
+                "returning log1p output under the scran label would be misleading"
+            ) from e
         yield from _emit_gen(np.asarray(base, dtype=np.float32), "scran")
     else:
         idx += n_gsz

@@ -1,5 +1,5 @@
 """
-Pure-Python reimplementation of:
+Pure-Python approximation of:
     scran::quickCluster  (k-means on PCA of library-size-normalised counts)
     scran::computeSumFactors  (pooling deconvolution, Lun et al. 2016)
     scran::logNormCounts  (log(counts/sf + 1), natural log, same as R default)
@@ -14,7 +14,9 @@ Reference algorithm (poolsim.R from Lun et al. 2016 supplement):
   6. Rescale so median = 1; clamp negatives to a small positive value.
   7. logNormCounts: log(counts / sf + 1)  (natural log, pseudo-count = 1).
 
-Differences vs R scran:
+This implementation preserves the algorithmic intent but is not a
+bit-for-bit replacement for the Bioconductor packages. Differences vs R
+scran include:
   - quickCluster: uses PCA + MiniBatchKMeans instead of graph-based clustering;
     results are numerically close but not bit-for-bit identical.
   - Pooling window: identical ring-sort + sliding-window construction.
@@ -44,7 +46,8 @@ def scran_normalize(
     random_state: int = 0,
 ) -> np.ndarray:
     """
-    Scran normalisation: quickCluster → computeSumFactors → logNormCounts.
+    Approximate scran normalisation: quickCluster → computeSumFactors →
+    logNormCounts.
 
     Parameters
     ----------

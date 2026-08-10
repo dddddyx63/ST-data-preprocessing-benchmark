@@ -3,7 +3,7 @@
 `st-preprocess` is a Python toolkit for spatial-transcriptomics preprocessing.
 It provides:
 
-- the exact 371 preprocessing strategies used in the 45-dataset benchmark;
+- the exact 371-name workflow inventory used in the 45-dataset benchmark;
 - configurable size factor, overdispersion, clipping, HVG and Z-score steps;
 - NumPy, sparse-matrix and AnnData interfaces;
 - Figure 6 platform-specific workflow recommendations;
@@ -90,10 +90,11 @@ st-preprocess adata raw.h5ad processed.h5ad \
   --counts-layer counts
 ```
 
-See the [Chinese tutorial](docs/tutorial_zh.md) for complete examples and the
-[recommendation reference](docs/recommendations.md) for all platform groups.
-Project maintainers can also consult the
-[Chinese handover document](docs/handover_zh.md).
+Documentation is available in the [`docs/`](docs/) directory:
+
+- [Complete tutorial](docs/tutorial.md)
+- [Method semantics and fidelity](docs/methods.md)
+- [Platform recommendation reference](docs/recommendations.md)
 
 ## Important assumptions
 
@@ -103,6 +104,9 @@ Project maintainers can also consult the
   45-dataset benchmark and are not universal guarantees for every dataset.
 - `Sanity` requires its external executable. `normalisr` and SCTransform use
   optional dependencies.
+- The pure-Python scran backend follows the Bioconductor workflow but is not
+  bit-for-bit identical to R scran. See the method reference before claiming
+  exact numerical reproduction of the original benchmark matrices.
 
 ## Development
 

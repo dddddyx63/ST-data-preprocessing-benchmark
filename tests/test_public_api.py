@@ -98,6 +98,35 @@ def test_step_selection_resolves_one_canonical_strategy():
         pp.select_strategy("pearson", overdispersion=0, clip="none")
 
 
+def test_pearson_auto_executes_estimated_overdispersion_workflow():
+    counts = np.array([
+        [1, 0, 4, 2, 3],
+        [2, 1, 0, 3, 1],
+        [0, 3, 1, 1, 5],
+        [5, 2, 2, 0, 1],
+        [1, 4, 2, 3, 0],
+        [2, 2, 1, 4, 3],
+    ], dtype=float)
+    pp = Preprocessor.canonical_371()
+    automatic = pp.transform_one(counts, "pearson_alpha:true_clip:none")
+    fixed = pp.transform_one(counts, "pearson_alpha:0.05_clip:none")
+    assert automatic.shape == counts.shape
+    assert np.isfinite(automatic).all()
+    assert not np.allclose(automatic, fixed)
+
+
+def test_scran_failure_is_not_silently_relabelled_as_log1p(monkeypatch):
+    from st_preprocess._engine import core
+
+    def fail(_counts):
+        raise ValueError("deliberate backend failure")
+
+    monkeypatch.setattr(core._scranpy, "scran_normalize", fail)
+    pp = Preprocessor.canonical_371()
+    with pytest.raises(RuntimeError, match="no fallback was applied"):
+        pp.transform_one(np.ones((4, 3)), "scran")
+
+
 def test_transform_adata_by_steps_preserves_metadata_and_hvg_var():
     ad = pytest.importorskip("anndata")
     import pandas as pd
