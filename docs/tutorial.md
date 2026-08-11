@@ -327,3 +327,10 @@ a guarantee for every new tissue, assay, or downstream analysis.
 For important analyses, compare the recommended workflow with two or three
 other highly ranked candidates and report whether the downstream conclusion is
 stable across preprocessing choices.
+
+## 11. Reproduce the benchmark metrics
+
+The package also provides NC, SF, and GSR calculations and the SC-to-ST
+expression transformation used to construct labeled GSR input. See
+[`metrics.md`](metrics.md) for formulas, dependencies, Python examples, and
+command-line scripts.

@@ -12,8 +12,19 @@ from .recommend import (
     recommend_strategy,
     supported_platforms,
 )
+from .metrics import (
+    evaluate_gsr,
+    evaluate_nc,
+    evaluate_sf,
+    gene_structure_recovery,
+    neighborhood_consistency,
+    neighborhood_consistency_scores,
+    simulated_fidelity,
+)
+from .sc_to_st import SCToSTConfig, transform_sc_to_st
+from .simulation import simulate_linear_walk, simulate_random_walk
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = [
     "Preprocessor",
     "StrategySpace",
@@ -23,4 +34,15 @@ __all__ = [
     "preprocess_platform",
     "recommend_strategy",
     "supported_platforms",
+    "neighborhood_consistency",
+    "neighborhood_consistency_scores",
+    "simulated_fidelity",
+    "gene_structure_recovery",
+    "evaluate_nc",
+    "evaluate_sf",
+    "evaluate_gsr",
+    "simulate_random_walk",
+    "simulate_linear_walk",
+    "SCToSTConfig",
+    "transform_sc_to_st",
 ]

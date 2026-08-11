@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "st-preprocess"
-version = "0.2.0"
-description = "Configurable preprocessing and platform recommendations for spatial transcriptomics"
+version = "0.3.0"
+description = "Spatial-transcriptomics preprocessing, recommendations, and benchmark metrics"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {file = "LICENSE"}
@@ -38,9 +38,17 @@ dependencies = [
 anndata = ["anndata>=0.10"]
 sctransform = ["anndata>=0.10", "scanpy>=1.10"]
 normalisr = ["normalisr"]
+benchmark = [
+    "anndata>=0.10",
+    "scanpy>=1.10",
+    "igraph>=0.11",
+    "leidenalg>=0.10",
+]
 all = [
     "anndata>=0.10",
     "scanpy>=1.10",
+    "igraph>=0.11",
+    "leidenalg>=0.10",
     "normalisr",
 ]
 dev = [

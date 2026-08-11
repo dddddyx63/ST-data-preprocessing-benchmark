@@ -7,6 +7,7 @@ It provides:
 - configurable size factor, overdispersion, clipping, HVG and Z-score steps;
 - NumPy, sparse-matrix and AnnData interfaces;
 - Figure 6 platform-specific workflow recommendations;
+- NC, SF, and GSR benchmark metrics plus SC-to-ST simulation;
 - streaming execution to avoid holding hundreds of matrices in memory.
 
 ## Installation
@@ -94,6 +95,7 @@ Documentation is available in the [`docs/`](docs/) directory:
 
 - [Complete tutorial](docs/tutorial.md)
 - [Method semantics and fidelity](docs/methods.md)
+- [NC, SF, GSR, and SC-to-ST metrics](docs/metrics.md)
 - [Platform recommendation reference](docs/recommendations.md)
 
 ## Important assumptions
