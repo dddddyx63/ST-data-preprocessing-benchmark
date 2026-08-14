@@ -13,7 +13,7 @@ It provides:
 ## Installation
 
 ```bash
-git clone <your-github-repository-url>
+git clone git@github.com:YSTLab/ST-data-preprocessing-benchmark.git
 cd st-preprocess
 python -m pip install .
 ```
