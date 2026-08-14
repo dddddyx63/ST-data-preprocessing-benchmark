@@ -24,6 +24,7 @@ def main() -> None:
     parser.add_argument("--n-neighbors", type=int, default=50)
     parser.add_argument("--n-components", type=int, default=20)
     parser.add_argument("--n-repeats", type=int, default=5)
+    parser.add_argument("--min-counts", type=int, default=40)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -38,12 +39,14 @@ def main() -> None:
         result = evaluate_nc(
             preprocessor, counts, args.method,
             n_repeats=args.n_repeats,
+            min_counts=args.min_counts,
             random_state=args.seed,
             **common,
         )
     elif args.metric == "sf":
         result = evaluate_sf(
             preprocessor, counts, args.method,
+            min_counts=args.min_counts,
             random_state=args.seed, **common)
     else:
         if args.cell_type_key not in adata.obs:
@@ -51,6 +54,7 @@ def main() -> None:
         result = evaluate_gsr(
             preprocessor, counts,
             adata.obs[args.cell_type_key].to_numpy(), args.method,
+            min_counts=args.min_counts,
             random_state=args.seed, **common)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -61,4 +65,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

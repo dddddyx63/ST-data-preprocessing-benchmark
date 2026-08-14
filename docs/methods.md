@@ -48,6 +48,10 @@ R scran because clustering and cross-cluster rescaling differ. The package
 raises an error if this backend fails; it never silently returns log1p output
 under a scran method name.
 
+The pooling equations are solved with a matrix-free LSMR operator. This is
+numerically equivalent to the previous dense least-squares design on tested
+fixtures while avoiding quadratic memory growth in the number of cells.
+
 Use the original R/Bioconductor benchmark pipeline when exact reconstruction
 of the published scran matrices is required.
 
@@ -73,7 +77,11 @@ size offsets.
 
 `alpha:true` has a specific statistical meaning: alpha is estimated per gene
 and then empirical-Bayes shrinkage is applied to the abundance-dependent
-dispersion trend. The public API accepts `overdispersion="auto"` or
+dispersion trend. Cells are stably ranked by the size factor used by the
+workflow, split into 2,000 contiguous strata, and one cell per stratum is
+sampled with seed 42; datasets with at most 2,000 cells use every cell. The
+same estimated alpha vector is then applied to the complete matrix. The public
+API accepts `overdispersion="auto"` or
 `overdispersion="true"` and maps either value to this workflow.
 
 The GLM family does not include `alpha:0` in the canonical 371 inventory.

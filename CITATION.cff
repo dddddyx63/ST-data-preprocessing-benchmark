@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use st-preprocess, please cite the associated benchmark manuscript."
 title: "st-preprocess: spatial transcriptomics preprocessing toolkit"
 type: software
-version: 0.3.0
-date-released: 2026-08-11
+version: 0.3.1
+date-released: 2026-08-14
 license: MIT
 authors:
   - family-names: "Du"

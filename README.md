@@ -100,7 +100,7 @@ Documentation is available in the [`docs/`](docs/) directory:
 
 ## Important assumptions
 
-- Input must contain raw, finite, non-negative counts.
+- Input must contain raw, finite, non-negative counts and no all-zero cells.
 - The public matrix orientation is cells × genes.
 - Platform recommendations are empirical rank-1 workflows from the referenced
   45-dataset benchmark and are not universal guarantees for every dataset.

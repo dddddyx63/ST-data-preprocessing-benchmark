@@ -18,6 +18,11 @@ Scanpy, igraph, and leidenalg.
 NC measures whether two random halves of the gene panel recover similar
 cell-neighborhood graphs after the same preprocessing workflow.
 
+`evaluate_nc` first retains cells whose total count is strictly greater than
+`min_counts` (default: 40), then removes genes that are zero across the
+retained cells. This matches the benchmark task runner; metric functions called
+directly on an already processed matrix do not apply count filtering.
+
 For each repeat:
 
 1. randomly permute the genes;
@@ -192,6 +197,12 @@ generated from that trajectory.
 
 ### 7. Preprocess and calculate the SF score
 
+Before simulation, `evaluate_sf` retains cells whose total count is strictly
+greater than `min_counts` (default: 40), then removes genes that are zero after
+that cell filter. After simulation, it retains simulated cells with totals
+strictly greater than 20 and recomputes the nonzero-gene mask on those retained
+cells. The same cell and gene masks are applied to the ground truth.
+
 Each selected workflow is applied independently to the same simulated counts.
 The ground truth and processed matrices may have different feature counts—for
 example, an HVG workflow keeps fewer genes—because PCA is computed separately.
@@ -245,6 +256,10 @@ GSR requires:
 - one true cell-type label per cell;
 - at least two distinct cell types;
 - the optional Scanpy, igraph, and leidenalg dependencies.
+
+`evaluate_gsr` applies the same strict `> min_counts` cell filter and
+post-filter zero-gene removal as NC. True labels are subset with the identical
+cell mask before Leiden clustering and ARI calculation.
 
 The true labels normally come from the source scRNA-seq `obs[cell_type_key]`
 column preserved by `transform_sc_to_st`. Spatial coordinates are not used in

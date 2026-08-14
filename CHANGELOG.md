@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1 - 2026-08-14
+
+- Fixed automatic shifted-log and acosh workflows to use the external size
+  factor encoded in each canonical method name.
+- Aligned all automatic-dispersion workflows with the benchmark's seeded,
+  size-factor-stratified 2,000-cell estimation protocol.
+- Replaced the ordinary Pearson closed-form intercept with a fitted
+  intercept-only negative-binomial GLM.
+- Applied the benchmark cell and gene filters consistently in NC, SF, and GSR,
+  including label alignment and post-simulation gene filtering.
+- Replaced scran's quadratic-memory dense pooling design with a matrix-free
+  LSMR solver and added regression tests against the dense equations.
+- Reject all-zero cells before preprocessing rather than allowing methods such
+  as TMM to emit non-finite output.
+
 ## 0.3.0 - 2026-08-11
 
 - Replaced the silent scran-to-log1p fallback with an explicit error.

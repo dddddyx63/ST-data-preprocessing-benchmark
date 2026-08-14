@@ -24,7 +24,7 @@ from .metrics import (
 from .sc_to_st import SCToSTConfig, transform_sc_to_st
 from .simulation import simulate_linear_walk, simulate_random_walk
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 __all__ = [
     "Preprocessor",
     "StrategySpace",

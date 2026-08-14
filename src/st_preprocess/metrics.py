@@ -28,6 +28,33 @@ def _matrix(data: Any) -> np.ndarray:
     return result
 
 
+def _filter_benchmark_counts(
+    data: Any,
+    min_counts: int,
+    labels: Sequence[Any] | None = None,
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """Apply the benchmark's strict cell filter, then remove zero genes."""
+    if min_counts < 0:
+        raise ValueError("min_counts must be non-negative")
+    matrix = _matrix(data)
+    keep_cells = matrix.sum(axis=1) > min_counts
+    filtered = matrix[keep_cells]
+    if filtered.shape[0] == 0:
+        raise ValueError("no cells remain after min-count filtering")
+    keep_genes = filtered.sum(axis=0) > 0
+    filtered = filtered[:, keep_genes]
+    if min(filtered.shape, default=0) < 2:
+        raise ValueError("too few cells or genes remain after filtering")
+
+    filtered_labels = None
+    if labels is not None:
+        values = np.asarray(labels)
+        if values.ndim != 1 or len(values) != matrix.shape[0]:
+            raise ValueError("labels must contain one value per input cell")
+        filtered_labels = values[keep_cells]
+    return filtered, filtered_labels
+
+
 def pca_embedding(matrix: Any, n_components: int = 20) -> np.ndarray:
     """Return the benchmark randomized-SVD PCA embedding."""
     expression = _matrix(matrix)
@@ -188,11 +215,14 @@ def evaluate_nc(
     preprocessor: Any,
     data: Any,
     methods: Sequence[str],
+    *,
+    min_counts: int = 40,
     **metric_kwargs: Any,
 ) -> pd.DataFrame:
     """Preprocess selected workflows and return repeat-level NC results."""
+    counts, _ = _filter_benchmark_counts(data, min_counts)
     rows: dict[str, np.ndarray] = {}
-    for name, matrix in preprocessor.transform_stream(data, methods=methods):
+    for name, matrix in preprocessor.transform_stream(counts, methods=methods):
         rows[name] = neighborhood_consistency_scores(matrix, **metric_kwargs)
     if not rows:
         raise RuntimeError("no selected preprocessing workflow produced output")
@@ -219,11 +249,7 @@ def evaluate_sf(
     """Run trajectory simulation, preprocessing, and SF scoring."""
     from .simulation import simulate_linear_walk, simulate_random_walk
 
-    raw = _matrix(counts)
-    raw = raw[raw.sum(axis=1) > min_counts]
-    raw = raw[:, raw.sum(axis=0) > 0]
-    if min(raw.shape) < 2:
-        raise ValueError("too few cells or genes remain for SF")
+    raw, _ = _filter_benchmark_counts(counts, min_counts)
     simulators = {
         "random_walk": lambda: simulate_random_walk(
             raw, branch_length=random_walk_branch_length,
@@ -238,9 +264,14 @@ def evaluate_sf(
             raise ValueError(f"unknown SF trajectory: {trajectory!r}")
         simulated, truth = simulators[trajectory]()
         keep_cells = simulated.sum(axis=1) > 20
+        simulated = simulated[keep_cells]
+        truth = truth[keep_cells]
         keep_genes = simulated.sum(axis=0) > 0
-        simulated = simulated[np.ix_(keep_cells, keep_genes)]
-        truth = truth[np.ix_(keep_cells, keep_genes)]
+        simulated = simulated[:, keep_genes]
+        truth = truth[:, keep_genes]
+        if min(simulated.shape, default=0) < 2:
+            raise ValueError(
+                "too few simulated cells or genes remain after filtering")
         for name, matrix in preprocessor.transform_stream(
             simulated, methods=methods):
             scores.setdefault(name, {})[trajectory] = simulated_fidelity(
@@ -256,12 +287,19 @@ def evaluate_gsr(
     data: Any,
     labels: Sequence[Any],
     methods: Sequence[str],
+    *,
+    min_counts: int = 40,
     **metric_kwargs: Any,
 ) -> pd.DataFrame:
     """Preprocess selected workflows and calculate their GSR ARI scores."""
+    counts, filtered_labels = _filter_benchmark_counts(
+        data, min_counts, labels)
+    assert filtered_labels is not None
     scores = {
-        name: gene_structure_recovery(matrix, labels, **metric_kwargs)
-        for name, matrix in preprocessor.transform_stream(data, methods=methods)
+        name: gene_structure_recovery(
+            matrix, filtered_labels, **metric_kwargs)
+        for name, matrix in preprocessor.transform_stream(
+            counts, methods=methods)
     }
     if not scores:
         raise RuntimeError("no selected preprocessing workflow produced output")

@@ -394,8 +394,7 @@ def _transform_stream_inner(
     # ------------------------------------------------------------------
     # 2. shifted_log  — glmpoi_py.shifted_log_transform
     #    Loop restructured: alpha-outer / sf-inner (mirrors core.py).
-    #    For each (alpha, sf): normalise counts by sf first, then call
-    #    shifted_log_transform with size_factors=1 (already normalised).
+    #    Each alpha estimate and transform uses the method's external sf.
     # ------------------------------------------------------------------
     for alpha in overdispersion:
         a_sfx = "_alpha:true" if isinstance(alpha, str) else f"_alpha:{alpha}"
@@ -404,20 +403,12 @@ def _transform_stream_inner(
             idx += n_this_alpha
             continue
 
-        od = True if isinstance(alpha, str) else alpha
         for i, sf in enumerate(sc_all):
             base_name = f"log(y/s + 1/(4α)){sc_all_name[i]}{a_sfx}"
             if _need(n_gsz):
-                norm = counts / sf
-                # pass sf=1 (already normalised); glmpoi uses normed_sum
-                # only when overdispersion=True — in that case we need real sf
-                if isinstance(alpha, str):
-                    base = _glmpoi.shifted_log_transform(
-                        counts, sf=_sf_normed, overdispersion=True)
-                else:
-                    ones = np.ones(counts.shape[1])
-                    base = _glmpoi.shifted_log_transform(
-                        norm, sf=ones, overdispersion=od)
+                od = True if isinstance(alpha, str) else alpha
+                base = _glmpoi.shifted_log_transform(
+                    counts, sf=sf, overdispersion=od)
                 yield from _emit_gen(np.asarray(base, dtype=np.float32), base_name)
             else:
                 idx += n_gsz
@@ -432,18 +423,12 @@ def _transform_stream_inner(
             idx += n_this_alpha
             continue
 
-        od = True if isinstance(alpha, str) else float(alpha)
         for i, sf in enumerate(sc_all):
             base_name = f"acosh(2αy/s + 1){sc_all_name[i]}{a_sfx}"
             if _need(n_gsz):
-                if isinstance(alpha, str):
-                    base = _glmpoi.acosh_transform(
-                        counts, sf=_sf_normed, overdispersion=True)
-                else:
-                    norm = counts / sf
-                    ones = np.ones(counts.shape[1])
-                    base = _glmpoi.acosh_transform(
-                        norm, sf=ones, overdispersion=od)
+                od = True if isinstance(alpha, str) else float(alpha)
+                base = _glmpoi.acosh_transform(
+                    counts, sf=sf, overdispersion=od)
                 yield from _emit_gen(np.asarray(base, dtype=np.float32), base_name)
             else:
                 idx += n_gsz

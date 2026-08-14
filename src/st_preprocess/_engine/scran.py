@@ -10,7 +10,8 @@ Reference algorithm (poolsim.R from Lun et al. 2016 supplement):
      on the ring → compute pool pseudo-cell = sum(counts_in_pool).
   3. Pool size factor = pool_counts / (ave_cell * lib_sizes summed over pool).
   4. Build linear system: pool_sf[i] = sum of individual sf for cells in pool.
-  5. Solve with QR / least-squares → per-cell size factors.
+  5. Solve the pooling equations with matrix-free least-squares → per-cell
+     size factors.
   6. Rescale so median = 1; clamp negatives to a small positive value.
   7. logNormCounts: log(counts / sf + 1)  (natural log, pseudo-count = 1).
 
@@ -20,7 +21,8 @@ scran include:
   - quickCluster: uses PCA + MiniBatchKMeans instead of graph-based clustering;
     results are numerically close but not bit-for-bit identical.
   - Pooling window: identical ring-sort + sliding-window construction.
-  - Linear system: same QR least-squares; scipy linalg.lstsq vs R solve(qr()).
+  - Linear system: the same equations are solved with SciPy LSMR rather than
+    R's QR solver, avoiding a dense quadratic-memory design matrix.
   - logNormCounts: identical formula (natural log, pseudo-count 1).
   - Per-cluster size factors are independently median-rescaled then
     globally median-rescaled, same as R scran.
@@ -29,6 +31,7 @@ scran include:
 from __future__ import annotations
 
 import numpy as np
+from scipy.sparse.linalg import LinearOperator, lsmr
 from typing import Sequence, Optional
 
 
@@ -249,98 +252,41 @@ def _compute_pool_size_factors(
 ) -> np.ndarray:
     """
     Returns per-cell size factors (median-scaled to 1) for one cluster.
-    Implements scran:::.generateSphere + .create_linear_system + QR solve.
+    Implements scran:::.generateSphere + .create_linear_system with LSMR.
     """
-    n_genes, n_cells = counts_cl.shape
+    n_cells = counts_cl.shape[1]
 
-    # lib-size normalised expression
-    exprs_cl = counts_cl / lib_sizes_cl[np.newaxis, :]  # (n_genes, n_cells)
-
-    # average cell profile (reference pseudo-cell)
-    ave_cell = exprs_cl.mean(axis=1)  # (n_genes,)
-
-    # keep genes with nonzero average (mirrors R scran's keep mask)
-    keep = ave_cell > 0
-    if keep.sum() == 0:
+    valid_pool_sizes = tuple(int(ps) for ps in pool_sizes if ps <= n_cells)
+    if not valid_pool_sizes:
         return np.ones(n_cells)
 
-    ave_cell_k = ave_cell[keep]          # (n_kept,)
-    exprs_k = exprs_cl[keep, :]          # (n_kept, n_cells)
-
-    # "sphere" = sort by lib size, double for wraparound ring
     order = np.argsort(lib_sizes_cl)
-    sphere = np.concatenate([order, order])  # length 2*n_cells
-
-    # ----------------------------------------------------------------
-    # Fully vectorised construction of the linear system.
-    #
-    # Key idea: use cumulative sums along the "sphere" (doubled ring) to
-    # compute all n_cells sliding-window sums for each pool size in O(n_cells)
-    # instead of O(n_cells * ps * n_genes).
-    #
-    # Design matrix A (n_eq × n_cells):
-    #   Row for (ps, start): A[i, j] = #times cell j appears in pool.
-    #   Since ps <= n_cells and sphere = [perm, perm], each window has no
-    #   duplicates → each row is a 0/1 indicator with exactly ps ones.
-    #   Build via advanced indexing: window_cols[ps][start, :] = sphere[start:start+ps].
-    # ----------------------------------------------------------------
-    all_rows: list[np.ndarray] = []
-    all_rhs:  list[np.ndarray] = []
-
-    # cumsum along the sphere for fast sliding window sums
-    exprs_sphere = exprs_k[:, sphere]          # (n_kept, 2*n_cells)
-    lib_sphere   = lib_sizes_cl[sphere]        # (2*n_cells,)
-
-    # prepend zeros to make window extraction boundary-safe:
-    #   cumsum[end] - cumsum[start] = sum of sphere[start:end]
-    exprs_csum = np.concatenate(
-        [np.zeros((exprs_sphere.shape[0], 1)), np.cumsum(exprs_sphere, axis=1)],
-        axis=1)                                # (n_kept, 2*n_cells+1)
-    lib_csum = np.concatenate([[0.0], np.cumsum(lib_sphere)])  # (2*n_cells+1,)
-
-    starts = np.arange(n_cells)  # (n_cells,)  window start indices
-
-    for ps in pool_sizes:
-        if ps > n_cells:
-            continue
-
-        ends = starts + ps  # (n_cells,)  exclusive end indices into sphere
-
-        # --- RHS: pool size factor for each window ---------
-        # Mirrors R: output[P] = sum_g(sum_j_in_P exprs[g,j]) / sum_g(ave_cell[g])
-        # (NO lib_sizes in denominator — that only appears in the post-solve multiply)
-        numer = (exprs_csum[:, ends] - exprs_csum[:, starts]).sum(axis=0)  # (n_cells,)
-        ave_sum = ave_cell_k.sum()                                           # scalar
-
-        if ave_sum <= 0:
-            continue
-
-        rhs_ps = numer / ave_sum                                             # (n_cells,)
-        valid  = np.ones(n_cells, dtype=bool)                                # all valid
-
-        # --- LHS design rows: vectorised 0/1 indicator -----
-        # window_cols[s, :] = sphere[s : s+ps]   shape (n_cells, ps)
-        offsets     = np.arange(ps)[np.newaxis, :]              # (1, ps)
-        window_cols = sphere[starts[:, np.newaxis] + offsets]   # (n_cells, ps)
-
-        # Build dense design matrix (n_cells_valid, n_cells) for valid rows only
-        n_valid = valid.sum()
-        row_idx = np.repeat(np.arange(n_valid), ps)             # (n_valid*ps,)
-        col_idx = window_cols[valid].ravel()                     # (n_valid*ps,)
-        A_ps = np.zeros((n_valid, n_cells), dtype=np.float64)
-        A_ps[row_idx, col_idx] = 1.0
-
-        all_rows.append(A_ps)
-        all_rhs.append(rhs_ps[valid])
-
-    if not all_rows:
+    cell_mass = np.asarray(counts_cl.sum(axis=0), dtype=np.float64)
+    cell_mass /= lib_sizes_cl
+    ave_sum = float(cell_mass.mean())
+    if not np.isfinite(ave_sum) or ave_sum <= 0:
         return np.ones(n_cells)
 
-    A = np.concatenate(all_rows, axis=0)   # (n_eq, n_cells)
-    b = np.concatenate(all_rhs,  axis=0)   # (n_eq,)
-
-    # QR least-squares — mirrors R: est <- solve(qr(design), output) * lib.sizes
-    sf_tilde, _, _, _ = np.linalg.lstsq(A, b, rcond=None)
+    operator = _pooling_linear_operator(order, valid_pool_sizes)
+    ordered_mass = cell_mass[order]
+    b = np.concatenate([
+        _circular_forward_sum(ordered_mass, ps) / ave_sum
+        for ps in valid_pool_sizes
+    ])
+    solution = lsmr(
+        operator,
+        b,
+        atol=1e-8,
+        btol=1e-8,
+        maxiter=min(n_cells, 10_000),
+    )
+    sf_tilde = solution[0]
+    istop = int(solution[1])
+    if istop not in (1, 2) or not np.all(np.isfinite(sf_tilde)):
+        raise RuntimeError(
+            "scran pooling LSMR did not converge "
+            f"(istop={istop}, iterations={int(solution[2])})"
+        )
 
     # R multiplies the QR solution by lib.sizes to get unnormalised size factors,
     # then scran rescales internally so the median equals 1.
@@ -354,3 +300,55 @@ def _compute_pool_size_factors(
         sf /= med
 
     return sf
+
+
+def _circular_forward_sum(values: np.ndarray, width: int) -> np.ndarray:
+    """Sum each forward circular window in O(n) memory."""
+    values = np.asarray(values, dtype=np.float64)
+    n_values = values.size
+    if not 1 <= width <= n_values:
+        raise ValueError("circular window width must be between 1 and n")
+    extended = np.concatenate((values, values[:width - 1]))
+    cumulative = np.empty(extended.size + 1, dtype=np.float64)
+    cumulative[0] = 0.0
+    np.cumsum(extended, out=cumulative[1:])
+    return cumulative[width:width + n_values] - cumulative[:n_values]
+
+
+def _pooling_linear_operator(
+    order: np.ndarray,
+    pool_sizes: Sequence[int],
+) -> LinearOperator:
+    """Return the scran pooling design without materializing it."""
+    order = np.asarray(order, dtype=np.int64)
+    n_cells = order.size
+    pool_sizes = tuple(int(ps) for ps in pool_sizes)
+    if np.unique(order).size != n_cells:
+        raise ValueError("pooling order must be a permutation")
+
+    def matvec(vector: np.ndarray) -> np.ndarray:
+        ordered = np.asarray(vector, dtype=np.float64)[order]
+        return np.concatenate([
+            _circular_forward_sum(ordered, ps) for ps in pool_sizes
+        ])
+
+    def rmatvec(vector: np.ndarray) -> np.ndarray:
+        vector = np.asarray(vector, dtype=np.float64)
+        expected = n_cells * len(pool_sizes)
+        if vector.size != expected:
+            raise ValueError(f"expected {expected} pooled values, got {vector.size}")
+        ordered_result = np.zeros(n_cells, dtype=np.float64)
+        for index, ps in enumerate(pool_sizes):
+            block = vector[index * n_cells:(index + 1) * n_cells]
+            forward = _circular_forward_sum(block, ps)
+            ordered_result += np.roll(forward, ps - 1)
+        result = np.empty(n_cells, dtype=np.float64)
+        result[order] = ordered_result
+        return result
+
+    return LinearOperator(
+        shape=(n_cells * len(pool_sizes), n_cells),
+        matvec=matvec,
+        rmatvec=rmatvec,
+        dtype=np.float64,
+    )

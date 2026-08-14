@@ -376,6 +376,11 @@ class Preprocessor:
             counts = array
         else:
             raise ValueError("orientation must be 'cells-by-genes' or 'genes-by-cells'")
+        if np.any(counts.sum(axis=0) <= 0):
+            raise ValueError(
+                "counts must not contain all-zero cells; filter empty cells "
+                "before preprocessing"
+            )
         if spatial is not None:
             spatial = np.asarray(spatial, dtype=np.float64)
             if spatial.ndim != 2 or spatial.shape[0] != counts.shape[1]:
@@ -396,13 +401,11 @@ class Preprocessor:
         selected = set(self._select(methods))
         counts, spatial = self._counts_and_spatial(data, spatial, orientation)
         totals = counts.sum(axis=0)
-        # Avoid divisions by zero while preserving zero-count cells in output.
-        safe_totals = np.where(totals > 0, totals, 1.0)
-        mean_total = float(np.mean(safe_totals))
+        mean_total = float(np.mean(totals))
         sc_all = [
-            safe_totals / mean_total
+            totals / mean_total
             if isinstance(value, str) and value.lower() == "mean"
-            else safe_totals / float(value)
+            else totals / float(value)
             for value in self.space.size_factors
         ]
 

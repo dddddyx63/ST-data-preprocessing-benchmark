@@ -29,6 +29,8 @@ from typing import Optional, Union
 import numpy as np
 from scipy import stats, optimize, interpolate
 
+from .nb_glm import estimate_stratified_dispersions, fit_pearson_residuals
+
 
 # ---------------------------------------------------------------------------
 # Size factor estimation  (mirrors transformGamPoi::.handle_size_factors)
@@ -416,7 +418,8 @@ def shifted_log_transform(counts: np.ndarray,
 
     # Resolve alpha
     if isinstance(overdispersion, bool) and overdispersion:
-        alpha = estimate_overdispersion(counts, sf)            # (n_genes,) array
+        alpha = estimate_stratified_dispersions(
+            counts, sf, max_cells=2_000, seed=42).shrunken
     else:
         if pseudo_count is not None:
             alpha = np.full(counts.shape[0], 1.0 / (4.0 * pseudo_count))
@@ -460,7 +463,8 @@ def acosh_transform(counts: np.ndarray,
     norm = counts / sf[np.newaxis, :]
 
     if isinstance(overdispersion, bool) and overdispersion:
-        alpha = estimate_overdispersion(counts, sf)
+        alpha = estimate_stratified_dispersions(
+            counts, sf, max_cells=2_000, seed=42).shrunken
     else:
         alpha = np.broadcast_to(
             np.asarray(overdispersion, dtype=np.float64),
@@ -553,42 +557,15 @@ def pearson_residuals(counts: np.ndarray,
         sf = _estimate_size_factors(counts)
     sf = np.asarray(sf, dtype=np.float64)
 
-    # --- Estimate mu from offset model
-    # beta0_i = log( sum_j y_ij / sum_j sf_j )  (MLE for intercept-only NB with offset)
-    row_sums = counts.sum(axis=1)
-    sf_sum   = sf.sum()
-    beta0    = np.log(np.maximum(row_sums / sf_sum, 1e-300))  # (n_genes,)
-    mu       = np.exp(beta0)[:, np.newaxis] * sf[np.newaxis, :]  # (n_genes, n_cells)
-
-    # --- Resolve theta
     if isinstance(overdispersion, bool) and overdispersion:
-        # Full pipeline: MLE + shrinkage
-        alpha_rough = _moment_estimate(counts, sf)
-        alpha_mle   = _estimate_overdispersion_mle(counts, mu, alpha_rough)
-        if overdispersion_shrinkage:
-            gene_means = mu.mean(axis=1)
-            df_val = float(counts.shape[1] - 1)
-            npoints = max(int(0.1 * counts.shape[0]), 100)
-            shrink = _overdispersion_shrinkage(alpha_mle, gene_means,
-                                               df=df_val, npoints=npoints)
-            theta = np.maximum(shrink['dispersion_trend'], 0.0)  # (n_genes,)
-        else:
-            theta = alpha_mle
+        if not overdispersion_shrinkage:
+            raise ValueError(
+                "estimated NB Pearson requires dispersion shrinkage")
+        alpha = True
     else:
-        theta = np.broadcast_to(
-            np.asarray(overdispersion, dtype=np.float64),
-            (counts.shape[0],)
-        ).copy()
-
-    theta = np.asarray(theta, dtype=np.float64)
-
-    # residual = (y - mu) / sqrt(mu + mu^2 * theta)
-    t = theta[:, np.newaxis]
-    denom = np.sqrt(np.maximum(mu + mu**2 * t, 1e-300))
-    resid = (counts - mu) / denom
-
-    resid = _clip(resid, clipping)
-    return resid.astype(np.float32)
+        alpha = overdispersion
+    fit = fit_pearson_residuals(counts, sf, alpha)
+    return _clip(fit.residuals, clipping).astype(np.float32)
 
 
 # ---------------------------------------------------------------------------
@@ -625,17 +602,12 @@ def randomized_quantile_residuals(counts: np.ndarray,
 
     # --- theta
     if isinstance(overdispersion, bool) and overdispersion:
-        alpha_rough = _moment_estimate(counts, sf)
-        alpha_mle   = _estimate_overdispersion_mle(counts, mu, alpha_rough)
-        if overdispersion_shrinkage:
-            gene_means = mu.mean(axis=1)
-            df_val = float(counts.shape[1] - 1)
-            npoints = max(int(0.1 * counts.shape[0]), 100)
-            shrink = _overdispersion_shrinkage(alpha_mle, gene_means,
-                                               df=df_val, npoints=npoints)
-            theta = np.maximum(shrink['dispersion_trend'], 0.0)
-        else:
-            theta = alpha_mle
+        dispersion = estimate_stratified_dispersions(
+            counts, sf, max_cells=2_000, seed=42)
+        theta = (
+            dispersion.shrunken
+            if overdispersion_shrinkage else dispersion.raw
+        )
     else:
         theta = np.broadcast_to(
             np.asarray(overdispersion, dtype=np.float64),
