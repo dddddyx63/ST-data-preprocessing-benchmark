@@ -113,19 +113,3 @@ The four canonical clipping settings are:
 - `sqrt_n30`: clip to `[-sqrt(n/30), sqrt(n/30)]`.
 
 Here, `n` is the number of cells or spatial observations.
-
-## Validation scope
-
-The following checks are part of the project validation:
-
-- exact equality between the 371-name package inventory and the integrated
-  benchmark inventory;
-- finite-output and selection tests for `pearson alpha:true`;
-- representative numerical comparison with `transformGamPoi 1.16.0`;
-- explicit failure rather than method substitution when scran cannot run;
-- 21 existing public-API and recommendation tests.
-
-Numerical agreement on representative input does not establish equivalence
-for every possible sparse, degenerate, or extremely large dataset. Exact
-paper-level reproduction should use the original software versions and
-benchmark environment recorded by the study.

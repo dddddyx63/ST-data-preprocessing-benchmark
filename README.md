@@ -10,6 +10,24 @@ It provides:
 - NC, SF, and GSR benchmark metrics plus SC-to-ST simulation;
 - streaming execution to avoid holding hundreds of matrices in memory.
 
+## What problems this toolkit addresses
+
+Raw spatial-transcriptomics count matrices vary in library size, sparsity, and
+expression scale. These technical differences can obscure biological structure
+and affect machine-learning results. `st-preprocess` converts raw counts into
+controlled, reproducible representations and helps users select an appropriate
+preprocessing workflow for their platform.
+
+The processed matrices are designed for downstream machine-learning tasks such
+as:
+
+- **spatial clustering and spatial-domain identification**;
+- **cell-type identification and annotation**;
+- **gene-expression imputation**.
+
+`st-preprocess` prepares the input for these analyses; the downstream
+clustering, classification, annotation, or imputation model is run separately.
+
 ## Installation
 
 ```bash

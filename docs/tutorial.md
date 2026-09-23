@@ -5,6 +5,24 @@ This tutorial explains how to install `st-preprocess`, inspect the canonical
 steps and parameters, and apply benchmark-derived platform recommendations to
 AnnData objects.
 
+## Supported downstream analysis tasks
+
+`st-preprocess` addresses technical variation in raw spatial-transcriptomics
+counts before they are used by machine-learning methods. It provides
+configurable normalization, variance stabilization, feature selection, and
+scaling workflows that produce suitable input matrices for:
+
+- **spatial clustering and spatial-domain identification**, where technical
+  count differences can distort neighborhood and cluster structure;
+- **cell-type identification and annotation**, where comparable expression
+  scales and informative genes improve the input to classifiers or label
+  transfer methods;
+- **gene-expression imputation**, where the selected preprocessing strategy
+  determines the representation supplied to the imputation model.
+
+The toolkit performs preprocessing and workflow selection. It does not itself
+implement the downstream clustering, cell-typing, or imputation algorithms.
+
 ## 1. Installation
 
 Create an isolated environment and install the package with AnnData support:
